@@ -1,0 +1,5 @@
+Markdown==3.11.4
+matplotlib==3.11.2
+mcp==2.3.0
+python-dotenv==1.2.4
+yfinance==1.8.0
