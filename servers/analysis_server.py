@@ -10,6 +10,7 @@ from __future__ import annotations
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from statistics import correlation, mean
 
 # Make the project root importable, so `analysis` and `servers` work no matter
 # which folder the server is started from.
@@ -122,6 +123,39 @@ def explain_low_prices(date: str) -> dict:
         # Still return the power data if the gas price is unavailable.
         result["ttf_error"] = str(e)
     return result
+
+
+@mcp.tool()
+def price_vs_residual_load(start_date: str, end_date: str) -> dict:
+    """How strongly the hourly Greek power price follows residual load
+    (load - solar - wind) between two dates (YYYY-MM-DD, inclusive).
+
+    Uses only hours that have both a price and complete generation data, and
+    says how many. Also compares the average price in the 25% of hours with
+    the lowest residual load against the 25% with the highest.
+    """
+    start, end = power_prices.parse_date(start_date), power_prices.parse_date(end_date)
+    prices = power_prices.load_prices(start, end)
+    generation = power_prices.load_generation(start, end)
+
+    # Pair each hour's residual load with its price, only where both exist.
+    pairs = []
+    for t, price in prices.items():
+        residual = power_prices.residual_load(generation.get(t, {}))
+        if residual is not None:
+            pairs.append((residual, price))
+    if len(pairs) < 3:
+        raise ToolError(f"Only {len(pairs)} hours have both price and generation data")
+
+    pairs.sort()  # lowest residual load first
+    quarter = len(pairs) // 4
+    return {
+        "hours_used": len(pairs),
+        "hours_with_price": len(prices),
+        "correlation": round(correlation([r for r, _ in pairs], [p for _, p in pairs]), 3),
+        "avg_price_lowest_25pct_residual_load": round(mean(p for _, p in pairs[:quarter]), 2),
+        "avg_price_highest_25pct_residual_load": round(mean(p for _, p in pairs[-quarter:]), 2),
+    }
 
 
 if __name__ == "__main__":

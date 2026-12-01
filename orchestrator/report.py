@@ -69,6 +69,54 @@ def profit_chart(daily: list[dict], path: Path) -> None:
     plt.close(fig)
 
 
+def residual_pairs(prices: list[dict], generation: list[dict]) -> list[tuple[float, float]]:
+    """(residual load MW, price) for every hour present in both datasets."""
+    residual_by_time = {g["time"]: g["residual_load_mw"] for g in generation if g["residual_load_mw"] is not None}
+    return [(residual_by_time[p["time"]], p["price_eur_mwh"]) for p in prices if p["time"] in residual_by_time]
+
+
+def residual_chart(pairs: list[tuple[float, float]], path: Path) -> None:
+    """Scatter plot: each dot is one hour. Low residual load -> low price."""
+    fig, ax = plt.subplots(figsize=(8, 5))
+    normal = [(r, p) for r, p in pairs if p > 0]
+    low = [(r, p) for r, p in pairs if p <= 0]
+    ax.scatter([r for r, _ in normal], [p for _, p in normal], s=8, alpha=0.5, color="#1f6feb", label="price > 0")
+    ax.scatter([r for r, _ in low], [p for _, p in low], s=14, color="#cf222e", label="price ≤ 0")
+    ax.axhline(0, color="grey", linewidth=0.8)
+    ax.axvline(0, color="grey", linewidth=0.8, linestyle=":")
+    ax.set_title("Hourly price vs residual load (load − solar − wind)")
+    ax.set_xlabel("Residual load, MW")
+    ax.set_ylabel("Price, EUR/MWh")
+    ax.grid(alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(path, dpi=120)
+    plt.close(fig)
+
+
+def residual_summary(pairs: list[tuple[float, float]]) -> str:
+    """Plain-English evidence that sun and wind drive the price."""
+    if len(pairs) < 8:
+        return "Not enough hours with both price and generation data."
+    r = correlation([x for x, _ in pairs], [p for _, p in pairs])
+    ranked = sorted(pairs)  # lowest residual load first
+    quarter = len(ranked) // 4
+    low_avg = mean(p for _, p in ranked[:quarter])
+    high_avg = mean(p for _, p in ranked[-quarter:])
+    below_zero = [p for x, p in pairs if x < 0]
+    text = (
+        f"Residual load is the demand left after solar and wind: what gas, hydro and imports must cover. "
+        f"Over {len(pairs)} hours with both price and generation data, price and residual load had a "
+        f"correlation of **{r:.2f}** ({describe_correlation(r).replace('power and gas prices', 'they')}). "
+        f"In the quarter of hours with the lowest residual load, power averaged **{low_avg:.0f} €/MWh**; "
+        f"in the quarter with the highest, **{high_avg:.0f} €/MWh**."
+    )
+    if below_zero:
+        text += (f" In {len(below_zero)} hours solar and wind produced more than Greece consumed "
+                 f"(residual load below zero); the price then averaged **{mean(below_zero):.0f} €/MWh**.")
+    return text
+
+
 def describe_correlation(r: float) -> str:
     """Put a correlation number into words."""
     if abs(r) < 0.2:
@@ -159,8 +207,12 @@ def write_report(data: dict[str, Any], out_dir: Path) -> Path:
 
     price_png = out_dir / f"prices_7d_{stamp}.png"
     profit_png = out_dir / f"battery_profit_{stamp}.png"
+    residual_png = out_dir / f"price_vs_residual_{stamp}.png"
     price_chart(prices, price_png)
     profit_chart(backtest["daily"], profit_png)
+    pairs = residual_pairs(prices, data["generation"])
+    print(f"   Price vs residual load uses {len(pairs)} hours present in both datasets")
+    residual_chart(pairs, residual_png)
 
     values = [p["price_eur_mwh"] for p in prices]
     low_hours = sum(v <= 0 for v in values)
@@ -192,6 +244,12 @@ def write_report(data: dict[str, Any], out_dir: Path) -> Path:
         "## Gas and power",
         "",
         gas_summary(prices, data["ttf"], data["snapshot"], n_days),
+        "",
+        "## Sun, wind and demand",
+        "",
+        residual_summary(pairs),
+        "",
+        f"![Price vs residual load]({residual_png.name})",
         "",
         "## Market snapshot",
         "",
