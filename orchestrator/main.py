@@ -14,6 +14,7 @@ import asyncio
 import json
 import sys
 from datetime import date, timedelta
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -41,8 +42,11 @@ async def call(client: Client, tool: str, **arguments: Any) -> Any:
     return json.loads(result.content[0].text)
 
 
-async def gather(days: int) -> dict[str, Any]:
-    """Run the whole flow and return everything the report needs."""
+async def gather(days: int, progress: Callable[[str], None] = print) -> dict[str, Any]:
+    """Run the whole flow and return everything the report needs.
+
+    Each step is announced through `progress` (the terminal by default, the web page in the app).
+    """
     today = date.today()
     start = (today - timedelta(days=days - 1)).isoformat()
     end = today.isoformat()  # day-ahead prices for today are already known
@@ -54,14 +58,14 @@ async def gather(days: int) -> dict[str, Any]:
         Client(server("market_data.py")) as market,
         Client(server("analysis_server.py")) as analysis,
     ):
-        print(f"1/7 Power prices {start} to {end}")
+        progress(f"1/7 Power prices {start} to {end}")
         prices = await call(power, "get_prices", start_date=start, end_date=end)
 
-        print("2/7 Market snapshot")
+        progress("2/7 Market snapshot")
         snapshot = await call(market, "get_market_snapshot")
         ttf = await call(market, "get_market_prices", asset="ttf", start_date=start, end_date=end)
 
-        print(f"3/7 Battery backtest, last {days} days")
+        progress(f"3/7 Battery backtest, last {days} days")
         backtest = await call(analysis, "run_battery_backtest", start_date=start, end_date=end)
 
         # The backtest only uses days with all hours present. Keep exactly those
@@ -71,13 +75,13 @@ async def gather(days: int) -> dict[str, Any]:
 
         # Every day that had at least one hour at or below zero.
         low_days = sorted({p["time"][:10] for p in prices if p["price_eur_mwh"] <= 0})
-        print(f"4/7 Explaining {len(low_days)} day(s) with zero/negative prices")
+        progress(f"4/7 Explaining {len(low_days)} day(s) with zero/negative prices")
         explanations = [await call(analysis, "explain_low_prices", date=d) for d in low_days]
 
-        print("5/7 Battery backtest, last 365 days (first run downloads a year of data)")
+        progress("5/7 Battery backtest, last 365 days (first run downloads a year of data)")
         year = await call(analysis, "run_battery_backtest", start_date=year_start, end_date=end)
 
-        print("6/7 Solar, wind and load (first run downloads them)")
+        progress("6/7 Solar, wind and load (first run downloads them)")
         generation = await call(power, "get_generation", start_date=start, end_date=end)
         generation = [g for g in generation if g["time"][:10] in complete_days]  # same days as the rest
 

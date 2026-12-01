@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Greek power report 2026-12-01</title><style>
+:root { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --head: #f6f8fa; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --head: #151b23; }
+}
+body { background: var(--bg); color: var(--fg); margin: 0 auto; max-width: 900px; padding: 24px 16px;
+       font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+h1 { font-size: 1.8em; } h2 { margin-top: 1.8em; border-bottom: 1px solid var(--line); padding-bottom: .3em; }
+table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 6px 12px; text-align: left; }
+th { background: var(--head); }
+img { max-width: 100%; border-radius: 6px; background: #fff; }
+em { color: var(--muted); }
+</style></head>
+<body>
+<h1>Greek power market report: 2026-12-01</h1>
+<p>Period: 2026-11-02 to 2026-12-01, <strong>28 complete days</strong> (2 skipped for incomplete ENTSO-E data: 2026-11-21, 2026-11-22). Prices are Greek day-ahead (ENTSO-E), Greek local time.</p>
+<h2>Key numbers</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Average power price</td>
+<td>228.33 €/MWh</td>
+</tr>
+<tr>
+<td>Lowest / highest hour</td>
+<td>-0.01 / 509.91 €/MWh</td>
+</tr>
+<tr>
+<td>Hours at zero or negative price</td>
+<td>23 of 672</td>
+</tr>
+<tr>
+<td>Battery profit (gross)</td>
+<td>4,803.48 € (171.55 €/day)</td>
+</tr>
+<tr>
+<td>Average captured spread</td>
+<td>203.33 €/MWh</td>
+</tr>
+<tr>
+<td><strong>Battery profit (gross), last 365 days</strong></td>
+<td><strong>52,594.85 €</strong> (363 complete days of 365)</td>
+</tr>
+</tbody>
+</table>
+<p>Battery: 1 MWh, 1 MW, 90% round-trip efficiency, one cycle per day.</p>
+<h2>Gas and power</h2>
+<p>Over these 28 complete days Greek power averaged <strong>228 €/MWh</strong>, while Dutch TTF gas averaged <strong>87 €/MWh</strong>. A gas plant burns about 2 MWh of gas and needs 0.37 t of carbon allowances (at 80 €/t) per MWh of power, so power from gas cost roughly <strong>205 €/MWh</strong>. The evening peak (18:00–22:00), when gas plants usually set the price, averaged <strong>297 €/MWh</strong>: about 92 €/MWh above that fuel-and-carbon cost. Midday (10:00–16:00) averaged only <strong>163 €/MWh</strong>: solar output peaks, fewer gas plants are needed and on sunny days prices drop to zero. That evening-vs-midday gap is what the battery earns from. Day to day, power and gas prices showed no clear link (correlation 0.00 over 20 trading days; 1 = always move together, 0 = no link, −1 = always opposite). So in this period the daily ups and downs of Greek prices came from solar, wind and demand, not from gas. Gas still sets the <em>level</em> of the evening price, as above. This week TTF fell 4.3%, which changes the running cost of the gas plants that set the evening price.</p>
+<h2>Sun, wind and demand</h2>
+<p>Residual load is the demand left after solar and wind: what gas, hydro and imports must cover. Over 660 hours with both price and generation data, price and residual load had a correlation of <strong>0.75</strong> (they moved moderately together). In the quarter of hours with the lowest residual load, power averaged <strong>134 €/MWh</strong>; in the quarter with the highest, <strong>304 €/MWh</strong>. In 67 hours solar and wind produced more than Greece consumed (residual load below zero); the price then averaged <strong>82 €/MWh</strong>.</p>
+<p><img alt="Price vs residual load" src="price_vs_residual_2026-12-01_30d.png" /></p>
+<h2>Market snapshot</h2>
+<table>
+<thead>
+<tr>
+<th>Asset</th>
+<th>Latest close</th>
+<th>Date</th>
+<th>1-week change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dutch TTF natural gas, front-month future</td>
+<td>85.83 EUR/MWh</td>
+<td>2026-11-30</td>
+<td>-4.35%</td>
+</tr>
+<tr>
+<td>EU carbon allowances (SparkChange EUA ETC)</td>
+<td>80.39 EUR</td>
+<td>2026-12-01</td>
+<td>+1.73%</td>
+</tr>
+<tr>
+<td>Brent crude oil, front-month future</td>
+<td>89.12 USD/bbl</td>
+<td>2026-12-01</td>
+<td>-2.49%</td>
+</tr>
+</tbody>
+</table>
+<h2>Hourly prices, last 7 days</h2>
+<p><img alt="Hourly prices" src="prices_7d_2026-12-01_30d.png" /></p>
+<h2>Battery profit per day</h2>
+<p><img alt="Battery profit" src="battery_profit_2026-12-01_30d.png" /></p>
+<h2>Zero and negative price hours</h2>
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Hours ≤ 0 €</th>
+<th>Day average</th>
+<th>TTF gas</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-11-13</td>
+<td>5: 10:00, 11:00, 12:00, 13:00, 14:00</td>
+<td>144.01 €</td>
+<td>90.95 € (2026-11-13)</td>
+</tr>
+<tr>
+<td>2026-11-14</td>
+<td>6: 09:00, 10:00, 11:00, 12:00, 13:00, 14:00</td>
+<td>149.40 €</td>
+<td>90.95 € (2026-11-13)</td>
+</tr>
+<tr>
+<td>2026-11-17</td>
+<td>1: 12:00</td>
+<td>180.28 €</td>
+<td>85.40 € (2026-11-17)</td>
+</tr>
+<tr>
+<td>2026-11-19</td>
+<td>2: 12:00, 13:00</td>
+<td>162.35 €</td>
+<td>84.46 € (2026-11-19)</td>
+</tr>
+<tr>
+<td>2026-11-20</td>
+<td>4: 10:00, 11:00, 12:00, 13:00</td>
+<td>119.49 €</td>
+<td>88.45 € (2026-11-20)</td>
+</tr>
+<tr>
+<td>2026-11-23</td>
+<td>5: 10:00, 11:00, 12:00, 13:00, 14:00</td>
+<td>139.45 €</td>
+<td>89.74 € (2026-11-23)</td>
+</tr>
+</tbody>
+</table>
+<h2>Limitations</h2>
+<ul>
+<li>The battery profit is <strong>gross</strong>: it leaves out battery degradation (every cycle wears the cells), grid and market fees, and the capital cost of buying and installing the battery.</li>
+<li>The model assumes perfect knowledge of the day's prices. That is realistic here: day-ahead prices for every hour are published the day before, so the battery's schedule can be planned in advance.</li>
+</ul>
+</body></html>

@@ -1,4 +1,4 @@
-"""Offline check of the agent loop: a scripted fake Claude, real MCP servers, no API cost.
+"""Offline checks of the agent: a scripted fake LLM, real MCP servers, no API cost.
 
 Run from the project root:  .venv/bin/python test_agent.py
 """
@@ -7,64 +7,84 @@ import asyncio
 from types import SimpleNamespace as NS
 
 import orchestrator.agent as agent
-
-USAGE = NS(input_tokens=1000, output_tokens=200, cache_creation_input_tokens=0, cache_read_input_tokens=0)
-
-
-def tool_use(id_: str, name: str, **inputs) -> NS:
-    return NS(type="tool_use", id=id_, name=name, input=inputs)
+from orchestrator import llm
 
 
-class FakeClaude:
-    """Plays back a fixed list of responses instead of calling the API."""
+class FakeChat:
+    """Plays back a fixed list of turns instead of calling a provider."""
 
-    script: list[NS] = []
+    script: list[llm.Turn] = []
 
-    def __init__(self) -> None:
-        self.beta = NS(messages=NS(create=self.create))
-        self.turns = iter(FakeClaude.script)
+    def __init__(self, *args) -> None:
+        self.turns = iter(FakeChat.script)
+        self.results: list = []
 
-    async def create(self, **request) -> NS:
-        if len(request["messages"]) > 1:  # every turn after the first must send tool results back
-            assert request["messages"][-1]["content"][0]["type"] == "tool_result"
+    async def send(self) -> llm.Turn:
         return next(self.turns)
 
-
-agent.anthropic.AsyncAnthropic = FakeClaude  # swap the real client for the fake one
-
-
-def run(max_tool_calls: int, max_cost: float = 1.0) -> str:
-    path = agent.ROOT / asyncio.run(agent.run_agent("test question", "claude-opus-5-5", max_tool_calls, max_cost))
-    trace = path.read_text()
-    path.unlink()  # don't leave test traces in reports/
-    return trace
+    def add_results(self, results) -> None:
+        self.results.append(results)
 
 
-# Turn 1: Claude asks for two tools (both answered from the local cache). Turn 2: it answers.
-FakeClaude.script = [
-    NS(stop_reason="tool_use", usage=USAGE, content=[
-        NS(type="thinking", thinking="I need a summary and a backtest."),
-        tool_use("t1", "get_daily_summary", date="2026-11-29"),
-        tool_use("t2", "run_battery_backtest", start_date="2026-11-23", end_date="2026-11-29"),
+agent.llm.make_chat = FakeChat  # the agent loop now talks to the fake
+
+
+def settings(max_tool_calls: int, max_cost: float = 1.0) -> llm.Settings:
+    return llm.Settings("anthropic", "claude-opus-5-5", "test-key", None, 4.0, 20.0, max_tool_calls, max_cost)
+
+
+def run(s: llm.Settings) -> dict:
+    events: list[dict] = []
+    result = asyncio.run(agent.run_agent("test question", s, events.append))
+    (agent.ROOT / "reports" / result["trace"]).unlink()  # don't leave test traces in reports/
+    result["log"] = "\n".join(e["text"] for e in events)
+    return result
+
+
+# Turn 1: two tool calls (answered from the local cache). Turn 2: the answer. $0.008 each.
+FakeChat.script = [
+    llm.Turn(text="", stop="tool_use", cost=0.008, notes=["I need a summary and a backtest."], tool_calls=[
+        llm.ToolCall("t1", "get_daily_summary", {"date": "2026-11-29"}),
+        llm.ToolCall("t2", "run_battery_backtest", {"start_date": "2026-11-23", "end_date": "2026-11-29"}),
     ]),
-    NS(stop_reason="end_turn", usage=USAGE, content=[NS(type="text", text="It was a decent week.")]),
+    llm.Turn(text="It was a decent week.", stop="done", cost=0.008),
 ]
 
-trace = run(max_tool_calls=5)
-assert "[1] get_daily_summary" in trace and "[2] run_battery_backtest" in trace, trace
-assert '"avg_eur_mwh": 190.7' in trace  # real data came back through MCP
-assert "It was a decent week." in trace and "2 tool calls" in trace
+r = run(settings(max_tool_calls=5))
+assert "[1] get_daily_summary" in r["log"] and "[2] run_battery_backtest" in r["log"], r["log"]
+assert '"avg_eur_mwh": 190.7' in r["log"]  # real data came back through MCP
+assert r["answer"] == "It was a decent week." and r["calls"] == 2 and abs(r["cost"] - 0.016) < 1e-9
 
-# Same script with a cap of 1: the second tool must be refused, the answer still arrives.
-trace = run(max_tool_calls=1)
-assert "[1] get_daily_summary" in trace
-assert "run_battery_backtest not run: tool-call cap reached" in trace
-assert "It was a decent week." in trace and "1 tool calls" in trace
+# Cap of 1 tool call: the second must be refused, the answer still arrives.
+r = run(settings(max_tool_calls=1))
+assert "run_battery_backtest not run: tool-call cap reached" in r["log"]
+assert r["answer"] == "It was a decent week." and r["calls"] == 1
 
-# Cost cap of $0.005: the first turn costs $0.008, so the second API call must not happen.
-trace = run(max_tool_calls=5, max_cost=0.005)
-assert "cost cap was reached" in trace and "It was a decent week." not in trace
+# Cost cap of $0.005: the first turn costs $0.008, so there is no second turn.
+r = run(settings(max_tool_calls=5, max_cost=0.005))
+assert "cost cap was reached" in r["answer"]
 
-# Cost: 1000 input + 200 output tokens on Opus 5.5 = 0.004 + 0.004 = $0.008.
-assert abs(agent.request_cost(USAGE, "claude-opus-5-5") - 0.008) < 1e-9
+# The OpenAI-style chat turns a reply with tool calls into the shared Turn shape.
+chat = llm.OpenAIChat(llm.Settings("openai", "m", "k", None, 1.0, 2.0, 5, 1.0), "sys", [
+    {"name": "get_daily_summary", "description": "d", "input_schema": {"type": "object"}}], "q")
+reply = NS(
+    choices=[NS(finish_reason="tool_calls", message=NS(content=None, tool_calls=[
+        NS(id="c1", function=NS(name="get_daily_summary", arguments='{"date": "2026-11-29"}'))]))],
+    usage=NS(prompt_tokens=1_000_000, completion_tokens=500_000),
+)
+
+
+async def fake_create(**request):
+    assert request["tools"][0]["function"]["name"] == "get_daily_summary"
+    return reply
+
+
+chat.client = NS(chat=NS(completions=NS(create=fake_create)))
+turn = asyncio.run(chat.send())
+assert turn.stop == "tool_use" and turn.tool_calls[0].args == {"date": "2026-11-29"}
+assert turn.cost == 1.0 + 1.0  # 1M input x $1 + 0.5M output x $2
+chat.add_results([("c1", "result text", False)])
+assert chat.messages[-1] == {"role": "tool", "tool_call_id": "c1", "content": "result text"}
+assert chat.messages[-2]["tool_calls"][0]["id"] == "c1"  # the call stays in history before its result
+
 print("Agent loop checks passed.")

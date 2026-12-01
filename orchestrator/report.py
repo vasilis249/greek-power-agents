@@ -202,7 +202,8 @@ def write_html(md_text: str, title: str, path: Path) -> None:
 def write_report(data: dict[str, Any], out_dir: Path) -> Path:
     """Write reports/report_YYYY-MM-DD.md and .html plus two PNG charts. Returns the .html path."""
     out_dir.mkdir(exist_ok=True)
-    stamp = data["today"].isoformat()
+    day = data["today"].isoformat()
+    stamp = f"{day}_{data['days']}d"  # e.g. 2026-12-01_30d: a 7-day run won't overwrite a 30-day one
     prices, backtest, year = data["prices"], data["backtest"], data["year"]
 
     price_png = out_dir / f"prices_7d_{stamp}.png"
@@ -221,7 +222,7 @@ def write_report(data: dict[str, Any], out_dir: Path) -> Path:
     skipped_note = f" ({len(skipped)} skipped for incomplete ENTSO-E data: {', '.join(skipped)})" if skipped else ""
 
     md = [
-        f"# Greek power market report: {stamp}",
+        f"# Greek power market report: {day}",
         "",
         f"Period: {data['start']} to {data['end']}, **{n_days} complete days**{skipped_note}. "
         "Prices are Greek day-ahead (ENTSO-E), Greek local time.",
@@ -281,5 +282,5 @@ def write_report(data: dict[str, Any], out_dir: Path) -> Path:
     md_text = "\n".join(md) + "\n"
     (out_dir / f"report_{stamp}.md").write_text(md_text)
     html_path = out_dir / f"report_{stamp}.html"
-    write_html(md_text, f"Greek power report {stamp}", html_path)
+    write_html(md_text, f"Greek power report {day}", html_path)
     return html_path
