@@ -4,6 +4,27 @@ A multi-agent system for the Greek electricity market, built on the
 [Model Context Protocol (MCP)](https://modelcontextprotocol.io). Each agent is
 an MCP server in `servers/`.
 
+## Quick start (no coding needed)
+
+1. Install [Python 3.11 or newer](https://www.python.org/downloads/).
+2. Download this project and double-click **`start.command`** (macOS) or
+   **`start.bat`** (Windows). The first start installs everything (a few minutes).
+   From a terminal: `.venv/bin/python -m orchestrator.web`.
+3. Your browser opens the app at http://127.0.0.1:8765:
+   - **How it works**: a diagram of the agents, their data sources and how data
+     flows. Click a box to see what it does; boxes light up live during runs.
+   - **Setup**:
+     - Paste your free ENTSO-E key.
+     - Pick an AI provider: Claude, OpenAI, Gemini, OpenRouter, Groq,
+       DeepSeek, Mistral, Ollama (local and free) or any OpenAI-compatible service.
+     - Paste its key, click *Load models* and choose a model that supports tool use.
+   - **Ask the agent**: type a question and watch every step the agent takes.
+   - **Report**: build the full market report with charts, no AI needed.
+
+Keys are saved only on your computer, in `.env`, readable by your user account
+alone. The app only listens on this computer, and every request needs a secret
+token that the page gets when it loads.
+
 ```
 servers/    one MCP server per agent
   power_prices.py   day-ahead prices, solar, wind and load for Greece (ENTSO-E)
@@ -13,18 +34,23 @@ analysis/   pure finance logic (battery.py)
 orchestrator/
   main.py           MCP client: launches all servers, runs the flow
   report.py         writes the Markdown report and charts
-  agent.py          LLM agent: Claude picks the MCP tools itself
+  agent.py          LLM agent: the model picks the MCP tools itself
+  llm.py            providers: Claude (Anthropic SDK) + OpenAI-compatible (OpenAI SDK)
+  web.py            local web app (setup, ask, report)
+  static/index.html the app's page
+start.command / start.bat   double-click launchers
 data/       cached downloads (prices_GR_YYYY-MM-DD.csv, generation_GR_YYYY-MM-DD.csv,
             market/<asset>_YYYY-MM.csv)
-reports/    generated reports (report_YYYY-MM-DD.md + PNG charts)
+reports/    generated reports (report_YYYY-MM-DD_<days>d.md/.html + PNG charts, agent traces)
 test_prices.py      quick end-to-end check of power_prices
 test_market.py      quick end-to-end check of market_data
 test_battery.py     battery checks + 30-day backtest
-test_agent.py       offline check of the agent loop (fake Claude, no cost)
+test_agent.py       offline check of the agent loop and the OpenAI-style adapter (no cost)
+test_web.py         web app safety checks: token, host, key masking, .env writing
 test_generation.py  generation parsing + live price drivers and correlation
 ```
 
-## Setup
+## Setup from the terminal
 
 ```bash
 python3 -m venv .venv
@@ -116,14 +142,20 @@ minute (it downloads a year of prices); later runs use the cache.
 .venv/bin/python -m orchestrator.agent "Was last week a good week for battery arbitrage in Greece, and why?"
 ```
 
-`orchestrator/agent.py` gives Claude (Anthropic API, model from `ANTHROPIC_MODEL`
-in `.env`) the tools of all three MCP servers. Claude decides which tools to
-call and in what order, then answers with the numbers it used. Every tool call
-is printed and saved to `reports/agent_trace_*.md`.
+`orchestrator/agent.py` gives the chosen model the tools of all three MCP
+servers. The model decides which tools to call and in what order, then answers
+with the numbers it used. Every tool call is printed (or streamed to the web
+page) and saved to `reports/agent_trace_*.md`.
 
-Safety caps: `--max-tool-calls` (default 15) and `--max-cost` in USD (default
-0.50, checked before each API call). Needs `ANTHROPIC_API_KEY` in `.env`.
-`test_agent.py` checks the loop offline with a scripted fake Claude (no cost).
+The provider, model and key come from `.env` (`LLM_PROVIDER`, `LLM_MODEL`, and
+for example `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`). The setup page writes
+them for you. Without `LLM_PROVIDER` the agent uses Claude (`claude-opus-5-5`).
+
+Safety caps: max tool calls (default 15) and max cost in USD (default 0.50,
+checked before each API call). Set them on the setup page, or per run with
+`--max-tool-calls` and `--max-cost`. Claude prices are built in. For other
+providers, enter the prices on the setup page: with prices left at 0 the cost
+cap is off and only the tool-call cap applies.
 
 ## Limitations
 

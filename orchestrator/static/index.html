@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greek Power Agents</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --fg: #1d2129; --muted: #5f6b7a; --line: #dde2e8;
+    --accent: #1f6feb; --accent-fg: #ffffff; --ok: #1a7f37; --bad: #cf222e; --warn: #9a6700;
+    --code: #f1f3f6; --think: #6e40c9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1116; --card: #161b22; --fg: #e6edf3; --muted: #9198a1; --line: #30363d;
+      --accent: #4493f8; --accent-fg: #0e1116; --ok: #3fb950; --bad: #f85149; --warn: #d29922;
+      --code: #0d1117; --think: #a371f7;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 22px; margin: 0; }
+  h1 span { color: var(--muted); font-weight: 400; font-size: 15px; display: block; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; background: var(--card); }
+  .pill.ok::before { content: "● "; color: var(--ok); }
+  .pill.bad::before { content: "● "; color: var(--bad); }
+  nav { display: flex; gap: 4px; margin: 20px 0 16px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  nav button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted);
+               padding: 10px 14px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  nav button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+  section[role="tabpanel"] { display: none; }
+  section[role="tabpanel"].active { display: block; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 14px; }
+  .card h2 { font-size: 16px; margin: 0 0 4px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  label { display: block; font-weight: 600; font-size: 13px; margin: 12px 0 4px; }
+  input, select, textarea { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px;
+                            background: var(--bg); color: var(--fg); font: inherit; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  input:disabled { opacity: .6; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .inline { display: flex; gap: 8px; }
+  .inline input { flex: 1; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+  button.primary, button.secondary { border-radius: 7px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-fg); border: 1px solid var(--accent); }
+  button.secondary { background: var(--card); color: var(--fg); border: 1px solid var(--line); white-space: nowrap; }
+  button:disabled { opacity: .55; cursor: wait; }
+  .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+  .msg { font-size: 14px; }
+  .msg.ok { color: var(--ok); } .msg.bad { color: var(--bad); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+  .chips button { background: var(--bg); border: 1px solid var(--line); color: var(--fg); border-radius: 999px;
+                  padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+  .log { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 12px;
+         font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap;
+         word-break: break-word; max-height: 360px; overflow-y: auto; margin-top: 12px; }
+  .log:empty { display: none; }
+  .log .thinking { color: var(--think); } .log .tool { color: var(--fg); font-weight: 600; }
+  .log .info { color: var(--muted); } .log .error { color: var(--bad); font-weight: 600; }
+  .log .answer { display: none; }
+  .answer { line-height: 1.6; }
+  .answer table { border-collapse: collapse; } .answer td, .answer th { border: 1px solid var(--line); padding: 4px 8px; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  a { color: var(--accent); }
+  iframe { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 8px; background: #fff; margin-top: 12px; }
+  .hidden { display: none !important; }
+
+  /* ---- Diagram ---- */
+  .diagram-wrap { overflow-x: auto; }
+  #diagram { width: 100%; min-width: 600px; height: auto; display: block; }
+  .node { cursor: pointer; }
+  .node rect { fill: var(--card); stroke: var(--line); stroke-width: 1.5; transition: stroke .2s, stroke-width .2s; }
+  .node.mcp rect { stroke: var(--accent); stroke-opacity: .55; }
+  .node.src rect { fill: var(--code); stroke-dasharray: 5 3; }
+  .node.ai rect { stroke: var(--think); stroke-opacity: .7; }
+  .node .t { fill: var(--fg); font-weight: 700; font-size: 14px; }
+  .node .s { fill: var(--muted); font-size: 11.5px; }
+  .node.used rect { stroke: var(--accent); stroke-opacity: 1; }
+  .node.active rect { stroke: var(--accent); stroke-width: 3.5; filter: drop-shadow(0 0 6px var(--accent)); }
+  .node.selected rect, .node:focus-visible rect { stroke: var(--fg); stroke-width: 2.5; }
+  .node:focus { outline: none; }
+  .band { fill: none; stroke: var(--line); stroke-dasharray: 6 4; }
+  .band-label, .edge-label { fill: var(--muted); font-size: 11.5px; }
+  .edge { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+  .edge.dashed { stroke-dasharray: 5 4; }
+  .edge.used { stroke: var(--accent); }
+  .edge.active { stroke: var(--accent); stroke-width: 2.8; stroke-dasharray: 8 6; animation: flow .6s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -14; } }
+  @media (prefers-reduced-motion: reduce) { .edge.active { animation: none; } }
+  #flow-now { font-size: 14px; margin: 8px 0 0; min-height: 1.5em; }
+  #node-info { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+  #node-info h3 { font-size: 15px; margin: 0; }
+  #node-info p { margin: 6px 0; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tools code { background: var(--code); border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Greek Power Agents <span>Electricity prices, renewables and battery arbitrage in Greece, explained by an AI agent</span></h1>
+    <div class="pills"><span id="pill-entsoe" class="pill">ENTSO-E</span><span id="pill-llm" class="pill">LLM</span></div>
+  </header>
+
+  <nav role="tablist">
+    <button role="tab" id="tab-how" aria-controls="panel-how">How it works</button>
+    <button role="tab" id="tab-setup" aria-controls="panel-setup">1 · Setup</button>
+    <button role="tab" id="tab-ask" aria-controls="panel-ask">2 · Ask the agent</button>
+    <button role="tab" id="tab-report" aria-controls="panel-report">3 · Report</button>
+  </nav>
+
+  <!-- 0. How it works -->
+  <section role="tabpanel" id="panel-how">
+    <div class="card">
+      <h2>How the agents fit together</h2>
+      <p class="hint" style="margin:0">Each box is a separate program. The three in the middle are MCP servers: small programs that
+        offer “tools” (functions) over a standard protocol. Two things can use them: the <b>LLM agent</b>, where an AI picks
+        which tools to call, and the <b>report pipeline</b>, which always calls the same 7 steps. Arrows show which way data
+        flows. Click any box to learn what it does. When you ask a question or build a report, the boxes light up live.</p>
+    </div>
+    <!-- The diagram card moves to whichever tab is open (How it works, Ask, Report). -->
+    <div class="card" id="diagram-card">
+      <div class="diagram-wrap"><svg id="diagram" viewBox="0 0 820 510" role="img" aria-label="Diagram of the agents and data sources"></svg></div>
+      <p id="flow-now" role="status">Click a box to see what it does.</p>
+      <div id="node-info" class="hidden"></div>
+    </div>
+  </section>
+
+  <!-- 1. Setup -->
+  <section role="tabpanel" id="panel-setup">
+    <div class="card">
+      <h2>Power market data (ENTSO-E)</h2>
+      <p class="hint">Free. Register at <a href="https://transparency.entsoe.eu" target="_blank" rel="noopener">transparency.entsoe.eu</a>,
+        email transparency@entsoe.eu with the subject “Restful API access”, then create the token in My Account Settings.</p>
+      <label for="entsoe">ENTSO-E API key</label>
+      <input id="entsoe" type="password" autocomplete="off" placeholder="paste your key">
+    </div>
+
+    <div class="card">
+      <h2>AI model</h2>
+      <p class="hint">Pick any provider. Your key stays on this computer, in the project's <code>.env</code> file.</p>
+      <label for="provider">Provider</label>
+      <select id="provider"></select>
+      <div id="key-box">
+        <label for="apikey">API key <a id="key-link" href="#" target="_blank" rel="noopener" class="hint">get one</a></label>
+        <input id="apikey" type="password" autocomplete="off" placeholder="paste your key">
+      </div>
+      <div id="url-box" class="hidden">
+        <label for="baseurl">Base URL</label>
+        <input id="baseurl" type="url" placeholder="https://your-provider.example/v1">
+      </div>
+      <p id="ollama-note" class="hint hidden" style="margin-top:12px">Install Ollama, start it, and pull a model that supports tools,
+        for example <code>ollama pull qwen3</code>. No key needed.</p>
+      <label for="model">Model</label>
+      <div class="inline">
+        <input id="model" list="model-list" placeholder="type or load the list">
+        <datalist id="model-list"></datalist>
+        <button class="secondary" id="load-models" type="button">Load models</button>
+      </div>
+      <p class="hint" id="models-msg" style="margin-top:6px"></p>
+      <div class="row">
+        <div><label for="price-in">Input price, USD per 1M tokens</label><input id="price-in" type="number" min="0" step="0.01"></div>
+        <div><label for="price-out">Output price, USD per 1M tokens</label><input id="price-out" type="number" min="0" step="0.01"></div>
+      </div>
+      <p class="hint" id="price-hint" style="margin-top:6px"></p>
+    </div>
+
+    <div class="card">
+      <h2>Safety caps per question</h2>
+      <div class="row">
+        <div><label for="max-calls">Max tool calls</label><input id="max-calls" type="number" min="1" max="100"></div>
+        <div><label for="max-cost">Max cost, USD</label><input id="max-cost" type="number" min="0" step="0.05"></div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="save" type="button">Save settings</button>
+        <span id="save-msg" class="msg" role="status"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Ask -->
+  <section role="tabpanel" id="panel-ask">
+    <div class="card">
+      <h2>Ask a question</h2>
+      <p class="hint">The agent decides which data to fetch, step by step. You see every step below as it happens.</p>
+      <label for="question" class="hidden">Question</label>
+      <textarea id="question" rows="3" placeholder="e.g. Was last week a good week for battery arbitrage in Greece, and why?"></textarea>
+      <div class="chips" id="examples">
+        <button type="button">Was last week a good week for battery arbitrage in Greece, and why?</button>
+        <button type="button">Why were prices negative on the last day with negative prices?</button>
+        <button type="button">How much does solar power explain Greek prices this month?</button>
+        <button type="button">Did gas prices move Greek power prices in the last two weeks?</button>
+      </div>
+      <div class="actions">
+        <button class="primary" id="ask" type="button">Ask</button>
+        <span id="ask-msg" class="msg" role="status"></span>
+      </div>
+      <div class="log" id="trace" aria-live="polite"></div>
+    </div>
+    <div class="card hidden" id="answer-card">
+      <h2>Answer</h2>
+      <div class="answer" id="answer"></div>
+      <div class="meta" id="answer-meta"></div>
+    </div>
+  </section>
+
+  <!-- 3. Report -->
+  <section role="tabpanel" id="panel-report">
+    <div class="card">
+      <h2>Market report</h2>
+      <p class="hint">A fixed set of steps, no AI involved: prices, gas, battery backtests (period and full year),
+        solar and wind, with charts. The first run downloads a year of data and takes about a minute.</p>
+      <label for="days">Days to analyse (7–366)</label>
+      <input id="days" type="number" min="7" max="366" value="30" style="max-width:160px">
+      <div class="actions">
+        <button class="primary" id="make-report" type="button">Build report</button>
+        <span id="report-msg" class="msg" role="status"></span>
+      </div>
+      <div class="log" id="report-log"></div>
+      <p id="report-link" class="hidden" style="margin-top:12px"></p>
+      <iframe id="report-frame" class="hidden" title="Report"></iframe>
+    </div>
+  </section>
+</main>
+
+<script>
+const TOKEN = "__TOKEN__";
+const $ = (id) => document.getElementById(id);
+let S = null;  // settings from the server
+
+// ---- Tabs -------------------------------------------------------------------
+const TABS = ["how", "setup", "ask", "report"];
+function showTab(name) {
+  for (const t of TABS) {
+    $("tab-" + t).setAttribute("aria-selected", t === name);
+    $("panel-" + t).classList.toggle("active", t === name);
+  }
+  // One diagram, moved under the first card of the open tab (not shown on Setup).
+  if (name !== "setup") $("panel-" + name).querySelector(".card").after($("diagram-card"));
+}
+for (const t of TABS) $("tab-" + t).onclick = () => showTab(t);
+
+// ---- Diagram ------------------------------------------------------------------
+// Boxes: position, text, and what the details panel says when you click them.
+const NODES = {
+  user: { x: 335, y: 10, w: 150, h: 50, t: "You", s: "this web page", file: "orchestrator/web.py, static/index.html",
+    text: "The local web app. It saves your settings to .env, starts runs, and streams every step back to this page." },
+  llm: { x: 20, y: 115, w: 165, h: 62, cls: "ai", t: "LLM provider", s: "", file: "orchestrator/llm.py",
+    text: "The AI model you chose on the Setup page. It never touches the data directly: it reads the tool list, asks the agent to call tools, reads the results and writes the answer." },
+  agent: { x: 225, y: 115, w: 180, h: 62, cls: "ai", t: "LLM agent", s: "agent.py · AI picks the tools", file: "orchestrator/agent.py",
+    text: "Starts the three MCP servers, gives their tools to the model, and runs the loop: model asks for a tool → agent calls it → result goes back to the model. Stops at the tool-call and cost caps." },
+  pipeline: { x: 445, y: 115, w: 180, h: 62, t: "Report pipeline", s: "main.py · fixed 7 steps", file: "orchestrator/main.py",
+    text: "No AI. Always calls the same tools in the same order: prices, market snapshot, battery backtests, low-price days, generation." },
+  output: { x: 655, y: 115, w: 150, h: 62, t: "Report", s: "report.py · HTML, charts", file: "orchestrator/report.py",
+    text: "Turns the numbers into a Markdown/HTML report with price, profit and residual-load charts, saved in reports/." },
+  prices: { x: 45, y: 265, w: 215, h: 72, cls: "mcp", t: "power_prices", s: "MCP server · 4 tools", file: "servers/power_prices.py",
+    tools: ["get_prices", "get_daily_summary", "get_generation", "explain_price_drivers"],
+    text: "Greek day-ahead prices plus solar, wind and load from ENTSO-E, averaged to hours in Greek time." },
+  analysis: { x: 302, y: 265, w: 216, h: 72, cls: "mcp", t: "analysis", s: "MCP server · battery.py · 3 tools", file: "servers/analysis_server.py, analysis/battery.py",
+    tools: ["run_battery_backtest", "explain_low_prices", "price_vs_residual_load"],
+    text: "The finance logic: battery arbitrage backtests, why prices went to zero, how price follows residual load. It reuses the loaders of the other two servers." },
+  market: { x: 560, y: 265, w: 215, h: 72, cls: "mcp", t: "market_data", s: "MCP server · 2 tools", file: "servers/market_data.py",
+    tools: ["get_market_prices", "get_market_snapshot"],
+    text: "Daily closes of TTF gas, EU carbon and Brent oil." },
+  entsoe: { x: 45, y: 430, w: 215, h: 56, cls: "src", t: "ENTSO-E API", s: "transparency.entsoe.eu", file: "needs your ENTSO-E key",
+    text: "The European grid operators' transparency platform: prices (A44), solar & wind (A75) and load (A65) for Greece." },
+  cache: { x: 302, y: 430, w: 216, h: 56, cls: "src", t: "Local cache", s: "data/*.csv", file: "data/",
+    text: "Every complete day (and every finished month of market data) is saved as CSV, so it is never downloaded twice." },
+  yahoo: { x: 560, y: 430, w: 215, h: 56, cls: "src", t: "Yahoo Finance", s: "via yfinance, no key", file: "TTF=F, CO2.L, BZ=F",
+    text: "Futures and ETC prices: TTF=F (gas), CO2.L (carbon), BZ=F (Brent)." },
+};
+// Arrows: [path, arrowheads at both ends?, dashed?]. Data flows in the direction of the arrow.
+const EDGES = {
+  "user-agent": ["M372 60 L330 113", true], "user-pipeline": ["M448 60 L520 113", true],
+  "agent-llm": ["M223 146 L187 146", true], "pipeline-output": ["M627 146 L653 146"],
+  "agent-mcp": ["M315 179 L315 228", true], "pipeline-mcp": ["M535 179 L535 228", true],
+  "analysis-prices": ["M300 301 L262 301", false, true], "analysis-market": ["M520 301 L558 301", false, true],
+  "entsoe-prices": ["M152 428 L152 339"], "yahoo-market": ["M667 428 L667 339"],
+  "prices-cache": ["M215 339 L340 428", true, true], "market-cache": ["M605 339 L480 428", true, true],
+};
+const LABELS = [[144, 390, "prices, solar, wind, load", "end"], [675, 395, "gas, carbon, oil"],
+                [323, 210, "tool calls"], [543, 210, "tool calls"], [395, 380, "save / reuse"]];
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+function svg(tag, attrs, parent, text) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (text !== undefined) el.textContent = text;
+  return parent.appendChild(el);
+}
+
+function drawDiagram() {
+  const root = $("diagram");
+  const defs = svg("defs", {}, root);
+  const m = svg("marker", { id: "arrow", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+  svg("path", { d: "M0 0 L10 5 L0 10 z", fill: "context-stroke" }, m);
+
+  svg("rect", { class: "band", x: 20, y: 230, width: 780, height: 125, rx: 12 }, root);
+  svg("text", { class: "band-label", x: 32, y: 249 }, root, "MCP servers: separate programs, talk JSON over stdio");
+  svg("text", { class: "band-label", x: 32, y: 420 }, root, "Data sources");
+  for (const [x, y, text, anchor] of LABELS) svg("text", { class: "edge-label", x, y, "text-anchor": anchor || "start" }, root, text);
+
+  for (const [id, [d, both, dashed]] of Object.entries(EDGES))
+    svg("path", { id: "e-" + id, d, class: "edge" + (dashed ? " dashed" : ""), "marker-end": "url(#arrow)",
+                  ...(both ? { "marker-start": "url(#arrow)" } : {}) }, root);
+
+  for (const [id, n] of Object.entries(NODES)) {
+    const g = svg("g", { id: "n-" + id, class: "node " + (n.cls || ""), tabindex: 0, role: "button", "aria-label": n.t }, root);
+    svg("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 10 }, g);
+    svg("text", { class: "t", x: n.x + n.w / 2, y: n.y + n.h / 2 - 4, "text-anchor": "middle" }, g, n.t);
+    n.sub = svg("text", { class: "s", x: n.x + n.w / 2, y: n.y + n.h / 2 + 14, "text-anchor": "middle" }, g, n.s);
+    g.onclick = () => showNode(id);
+    g.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showNode(id); } };
+  }
+}
+
+function showNode(id) {
+  const n = NODES[id], box = $("node-info");
+  document.querySelectorAll(".node.selected").forEach((el) => el.classList.remove("selected"));
+  $("n-" + id).classList.add("selected");
+  box.innerHTML = "";
+  const h = document.createElement("h3"); h.textContent = n.t; box.append(h);
+  const f = document.createElement("p"); f.className = "hint"; f.style.margin = "2px 0 0"; f.textContent = n.file; box.append(f);
+  const p = document.createElement("p"); p.textContent = n.text; box.append(p);
+  if (n.tools) {
+    const t = document.createElement("div"); t.className = "tools";
+    for (const name of n.tools) { const c = document.createElement("code"); c.textContent = name; t.append(c); }
+    box.append(t);
+  }
+  box.classList.remove("hidden");
+}
+
+// Live view: `active` = what is happening now (glows), `used` = touched during this run.
+function light(ids, text) {
+  document.querySelectorAll("#diagram .active").forEach((el) => el.classList.remove("active"));
+  for (const id of ids) {
+    const el = $((NODES[id] ? "n-" : "e-") + id);
+    if (el) el.classList.add("active", "used");
+  }
+  if (text) $("flow-now").textContent = text;
+}
+function resetDiagram() { document.querySelectorAll("#diagram .used").forEach((el) => el.classList.remove("used", "active")); }
+function endDiagram(text) { light([], text); }
+
+// Which boxes and arrows each server's tools light up.
+const SERVER_PATH = {
+  prices: ["prices", "entsoe-prices", "entsoe", "prices-cache", "cache"],
+  market: ["market", "yahoo-market", "yahoo", "market-cache", "cache"],
+  analysis: ["analysis", "analysis-prices", "analysis-market", "prices", "market", "prices-cache", "market-cache", "cache"],
+};
+const TOOL_SERVER = {};
+for (const s of ["prices", "analysis", "market"]) for (const tool of NODES[s].tools) TOOL_SERVER[tool] = s;
+
+drawDiagram();
+
+// ---- Talking to the local server -------------------------------------------
+async function api(path, body) {
+  const r = await fetch(path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "Content-Type": "application/json", "X-Token": TOKEN },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+// Runs stream one JSON object per line; onItem gets each one as it arrives.
+async function stream(path, body, onItem) {
+  const r = await fetch(path, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-Token": TOKEN }, body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+  const reader = r.body.getReader(), decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let i;
+    while ((i = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, i); buffer = buffer.slice(i + 1);
+      if (line) onItem(JSON.parse(line));
+    }
+  }
+}
+
+function addLine(box, kind, text) {
+  const div = document.createElement("div");
+  div.className = kind; div.textContent = text;  // textContent: never interpreted as HTML
+  box.appendChild(div); box.scrollTop = box.scrollHeight;
+}
+
+function setMsg(el, text, ok) { el.textContent = text; el.className = "msg " + (ok === undefined ? "" : ok ? "ok" : "bad"); }
+
+// ---- Setup ------------------------------------------------------------------
+function renderStatus() {
+  $("pill-entsoe").className = "pill " + (S.entsoe_ready ? "ok" : "bad");
+  $("pill-llm").className = "pill " + (S.llm_ready ? "ok" : "bad");
+  $("pill-llm").textContent = S.llm_ready ? `LLM: ${S.providers[S.provider].label.split(" (")[0]} · ${S.model || S.providers[S.provider].default_model}` : "LLM";
+  $("pill-llm").title = S.llm_problem || "";
+  NODES.llm.sub.textContent = S.providers[S.provider].label.split(" (")[0];  // the diagram shows your provider
+}
+
+function onProviderChange(keepModel) {
+  const name = $("provider").value, p = S.providers[name];
+  $("key-box").classList.toggle("hidden", !p.needs_key);
+  $("apikey").value = "";
+  $("apikey").placeholder = p.saved_key || "paste your key";
+  $("key-link").classList.toggle("hidden", !p.key_url);
+  if (p.key_url) $("key-link").href = p.key_url;
+  $("url-box").classList.toggle("hidden", name !== "custom");
+  $("ollama-note").classList.toggle("hidden", name !== "ollama");
+  if (!keepModel) $("model").value = p.default_model || "";
+  $("model-list").innerHTML = ""; $("models-msg").textContent = "";
+  updatePrices();
+}
+
+function updatePrices() {
+  const name = $("provider").value, known = name === "anthropic" && S.anthropic_prices[$("model").value];
+  $("price-in").disabled = $("price-out").disabled = !!known;
+  if (known) { $("price-in").value = known[0]; $("price-out").value = known[1]; }
+  $("price-hint").textContent = known ? "Known Claude prices, filled in for you."
+    : name === "ollama" ? "Local models are free: leave both at 0."
+    : "Copy these from your provider's pricing page. They are used for the cost cap; 0 means the cost cap is off.";
+}
+
+async function loadSettings() {
+  S = await api("/api/settings");
+  const sel = $("provider"); sel.innerHTML = "";
+  for (const [name, p] of Object.entries(S.providers)) sel.add(new Option(p.label, name));
+  sel.value = S.provider;
+  onProviderChange(true);
+  $("model").value = S.model || S.providers[S.provider].default_model || "";
+  $("baseurl").value = S.base_url || "";
+  $("entsoe").placeholder = S.entsoe_key || "paste your key";
+  $("price-in").value = S.price_in; $("price-out").value = S.price_out;
+  $("max-calls").value = S.max_tool_calls; $("max-cost").value = S.max_cost;
+  updatePrices();
+  renderStatus();
+}
+
+$("provider").onchange = () => onProviderChange(false);
+$("model").oninput = updatePrices;
+
+$("load-models").onclick = async () => {
+  const btn = $("load-models"); btn.disabled = true; $("models-msg").textContent = "Loading…";
+  try {
+    const { models } = await api("/api/models", { provider: $("provider").value, api_key: $("apikey").value, base_url: $("baseurl").value });
+    $("model-list").innerHTML = "";
+    for (const m of models) $("model-list").appendChild(new Option(m, m));
+    $("models-msg").textContent = `${models.length} models found: click the Model box to choose one. Pick one that supports tool use.`;
+  } catch (e) { $("models-msg").textContent = e.message; }
+  btn.disabled = false;
+};
+
+$("save").onclick = async () => {
+  const btn = $("save"); btn.disabled = true;
+  try {
+    S = await api("/api/settings", {
+      provider: $("provider").value, model: $("model").value, api_key: $("apikey").value, base_url: $("baseurl").value,
+      entsoe_key: $("entsoe").value, price_in: $("price-in").value, price_out: $("price-out").value,
+      max_tool_calls: $("max-calls").value, max_cost: $("max-cost").value,
+    });
+    $("entsoe").value = ""; await loadSettings();
+    if (S.entsoe_ready && S.llm_ready) { setMsg($("save-msg"), "Saved. You're ready: go to “Ask the agent”.", true); }
+    else { setMsg($("save-msg"), "Saved, but not ready yet: " + (S.entsoe_ready ? S.llm_problem : "add the ENTSO-E key."), false); }
+  } catch (e) { setMsg($("save-msg"), e.message, false); }
+  btn.disabled = false;
+};
+
+// ---- Ask --------------------------------------------------------------------
+for (const b of $("examples").querySelectorAll("button")) b.onclick = () => { $("question").value = b.textContent; $("question").focus(); };
+
+$("ask").onclick = async () => {
+  const q = $("question").value.trim();
+  if (!q) { setMsg($("ask-msg"), "Type a question first.", false); return; }
+  const btn = $("ask"); btn.disabled = true; setMsg($("ask-msg"), "Working…");
+  $("trace").innerHTML = ""; $("answer-card").classList.add("hidden");
+  resetDiagram(); light(["user", "user-agent", "agent", "agent-llm", "llm"], "The agent sends your question and the tool list to the model…");
+  try {
+    await stream("/api/ask", { question: q }, (item) => {
+      const tool = item.type === "tool" && /\]\s+(\w+)\(/.exec(item.text);
+      if (tool && TOOL_SERVER[tool[1]]) {
+        const s = TOOL_SERVER[tool[1]];
+        light(["agent", "agent-mcp", ...SERVER_PATH[s]], `The model asked for ${tool[1]} → the agent calls it on the ${NODES[s].t} server.`);
+      } else if (item.type === "thinking") {
+        light(["agent-llm", "llm"], "The model is thinking about the results…");
+      } else if (item.type === "result") {
+        endDiagram(`Done: ${item.calls} tool calls. Highlighted = everything this answer used.`);
+        light(["user-agent", "user"]);
+      } else if (item.type === "error") {
+        endDiagram("Stopped: " + item.text);
+      }
+      if (item.type === "result") {
+        $("answer").innerHTML = item.html;  // escaped and formatted on the server
+        $("answer-meta").innerHTML = "";
+        $("answer-meta").append(`${item.calls} tool calls · cost $${item.cost.toFixed(3)} · `);
+        const a = document.createElement("a"); a.href = item.trace; a.target = "_blank"; a.textContent = "full trace";
+        $("answer-meta").append(a);
+        $("answer-card").classList.remove("hidden");
+        setMsg($("ask-msg"), "Done.", true);
+      } else {
+        addLine($("trace"), item.type, item.text);
+        if (item.type === "error") setMsg($("ask-msg"), item.text, false);
+      }
+    });
+  } catch (e) { setMsg($("ask-msg"), e.message, false); }
+  btn.disabled = false;
+};
+
+// ---- Report -----------------------------------------------------------------
+$("make-report").onclick = async () => {
+  const btn = $("make-report"); btn.disabled = true; setMsg($("report-msg"), "Working…");
+  $("report-log").innerHTML = ""; $("report-link").classList.add("hidden"); $("report-frame").classList.add("hidden");
+  resetDiagram(); light(["user", "user-pipeline", "pipeline"], "Starting the report pipeline…");
+  // Report steps "N/7 ..." → which server each step uses.
+  const STEP_SERVER = { 1: "prices", 2: "market", 3: "analysis", 4: "analysis", 5: "analysis", 6: "prices" };
+  try {
+    await stream("/api/report", { days: Number($("days").value) }, (item) => {
+      const step = item.type === "info" && /^(\d)\/7/.exec(item.text);
+      if (step && STEP_SERVER[step[1]]) light(["pipeline", "pipeline-mcp", ...SERVER_PATH[STEP_SERVER[step[1]]]], "Step " + item.text);
+      else if (step) light(["pipeline", "pipeline-output", "output"], "Step " + item.text);
+      else if (item.type === "result") { endDiagram("Done: the report is below."); light(["output", "user-pipeline", "user"]); }
+      else if (item.type === "error") endDiagram("Stopped: " + item.text);
+      if (item.type === "result") {
+        $("report-link").innerHTML = "";
+        const a = document.createElement("a"); a.href = item.url; a.target = "_blank"; a.textContent = "Open the report in a new tab";
+        $("report-link").append(a); $("report-link").classList.remove("hidden");
+        $("report-frame").src = item.url; $("report-frame").classList.remove("hidden");
+        setMsg($("report-msg"), "Done.", true);
+      } else {
+        addLine($("report-log"), item.type, item.text);
+        if (item.type === "error") setMsg($("report-msg"), item.text, false);
+      }
+    });
+  } catch (e) { setMsg($("report-msg"), e.message, false); }
+  btn.disabled = false;
+};
+
+// ---- Start ------------------------------------------------------------------
+loadSettings()
+  .then(() => showTab(S.entsoe_ready && S.llm_ready ? "ask" : "setup"))
+  .catch((e) => { showTab("setup"); setMsg($("save-msg"), "Could not load settings: " + e.message, false); });
+</script>
+</body>
+</html>
